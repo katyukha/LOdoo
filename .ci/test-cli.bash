@@ -140,6 +140,27 @@ _assert_cmd_ok _lodoo db-dump-manifest my-database;
 >&2 echo -e "INFO: Try to Update list of addons!";
 _assert_cmd_ok _lodoo addons-update-list my-database;
 
+# Try to uninstall a module left 'to upgrade', as an update that did not
+# finish leaves it. The scripts need env, which Odoo 7 does not have.
+if [ -z "$TEST_V7_ROOT" ]; then
+    >&2 echo -e "INFO: Try to uninstall addon that is in 'to upgrade' state!";
+    cat > module-to-upgrade.py <<'PYEOF'
+module = env['ir.module.module'].search([('name', '=', 'base_import')])
+if module.state != 'installed':
+    module.button_immediate_install()
+    module = env['ir.module.module'].search([('name', '=', 'base_import')])
+module.write({'state': 'to upgrade'})
+cr.commit()
+PYEOF
+    cat > module-check-uninstalled.py <<'PYEOF'
+module = env['ir.module.module'].search([('name', '=', 'base_import')])
+assert module.state == 'uninstalled', module.state
+PYEOF
+    _assert_cmd_ok _lodoo run-py-script my-database module-to-upgrade.py;
+    _assert_cmd_ok _lodoo addons-uninstall my-database base_import;
+    _assert_cmd_ok _lodoo run-py-script my-database module-check-uninstalled.py;
+fi
+
 # Try to rename database
 >&2 echo -e "INFO: Try to rename database!";
 _assert_cmd_ok _lodoo db-rename my-database my-database-new;
