@@ -929,6 +929,12 @@ def addons_uninstall_addons(ctx, dbname, addons):
         ('name', 'in', addons.split(',')),
         ('state', 'in', ('installed', 'to upgrade', 'to remove')),
     ])
+    if odoo.release.version_info >= (19,):
+        # Odoo 19+ refuses a module operation while any module is in a
+        # pending state, the modules to uninstall included. A module that
+        # is being uninstalled has nothing left to upgrade.
+        modules.filtered(lambda m: m.state == 'to upgrade').write(
+            {'state': 'installed'})
     modules.button_immediate_uninstall()
     click.echo(", ".join(modules.mapped('name')))
 
